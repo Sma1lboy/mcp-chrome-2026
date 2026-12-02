@@ -1074,7 +1074,7 @@ export const TOOL_SCHEMAS: Tool[] = [
         height: { type: 'number', description: '高度（像素，默认 600）' },
         storeBase64: {
           type: 'boolean',
-          description: '以 base64 格式返回截图（默认 false）；若想查看页面，建议设为 true',
+          description: '把截图作为图片直接返回（默认 false）；若想查看页面，建议设为 true',
         },
         fullPage: {
           type: 'boolean',

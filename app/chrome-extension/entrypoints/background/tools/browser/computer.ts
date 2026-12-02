@@ -1310,11 +1310,10 @@ class ComputerTool extends BaseBrowserToolExecutor {
                 text: JSON.stringify({
                   success: true,
                   action: 'zoom',
-                  mimeType: 'image/png',
-                  base64Data,
                   region: { x0: rx0, y0: ry0, x1: rx1, y1: ry1 },
                 }),
               },
+              { type: 'image', data: base64Data, mimeType: 'image/png' },
             ],
             isError: false,
           };
@@ -1395,7 +1394,7 @@ class ComputerTool extends BaseBrowserToolExecutor {
       if (keyboardAction) payload.focus = focus;
       return {
         ...result,
-        content: [{ type: 'text', text: JSON.stringify(payload) }],
+        content: [{ type: 'text', text: JSON.stringify(payload) }, ...result.content.slice(1)],
       };
     } catch {
       return result;

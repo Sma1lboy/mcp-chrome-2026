@@ -1092,7 +1092,7 @@ export const TOOL_SCHEMAS_EN: Tool[] = [
         storeBase64: {
           type: 'boolean',
           description:
-            'return screenshot in base64 format (default: false) if you want to see the page, recommend set this to be true',
+            'Return the screenshot as image content you can see (default: false). Set it to true to look at the page',
         },
         fullPage: {
           type: 'boolean',

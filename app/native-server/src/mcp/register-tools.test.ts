@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deliverSecret, workspaceFromClientName } from './register-tools';
+import { deliverSecret, tabIdFromResult, workspaceFromClientName } from './register-tools';
 
 describe('workspaceFromClientName', () => {
   test('reduces harness client names to their agent prefix', () => {
@@ -43,5 +43,15 @@ describe('deliverSecret', () => {
     await expect(deliverSecret(secret, { command: 'cat >&2; exit 3' })).rejects.toThrow(
       /^command exited with 3: $/,
     );
+  });
+});
+
+describe('tabIdFromResult', () => {
+  test('reads tabId from a JSON text reply and ignores anything else', () => {
+    const reply = (text: string) => ({ content: [{ type: 'text', text }] });
+    expect(tabIdFromResult(reply('{"success":true,"tabId":42}'))).toBe(42);
+    expect(tabIdFromResult(reply('not json'))).toBeUndefined();
+    expect(tabIdFromResult(reply('{"tabId":"42"}'))).toBeUndefined();
+    expect(tabIdFromResult(undefined)).toBeUndefined();
   });
 });
