@@ -207,6 +207,15 @@ function getRecentTargetTabId(
   return undefined;
 }
 
+export function tabIdFromResult(data: any): number | undefined {
+  try {
+    const tabId = JSON.parse(data?.content?.[0]?.text).tabId;
+    return typeof tabId === 'number' ? tabId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function resolveRecentOrActiveTab(
   args: any,
   signal: AbortSignal | undefined,
@@ -365,6 +374,9 @@ const handleToolCall = async (
     );
     if (response.status === 'success') {
       activity.outcome = 'success';
+      // A navigate that opened a tab only learns its id from the reply; record it
+      // so the next call without tabId lands on that tab, not the user's active one.
+      activity.tabId ??= tabIdFromResult(response.data);
       if (name === TOOL_NAMES.BROWSER.SECRET_SINK) {
         const { secret, ...rest } = response.data ?? {};
         if (typeof secret !== 'string') return rest; // extension-side error result

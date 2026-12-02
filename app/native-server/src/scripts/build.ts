@@ -117,7 +117,7 @@ try {
 
 // 为关键JavaScript文件和macOS包装脚本添加可执行权限
 console.log('添加可执行权限...');
-const filesToMakeExecutable = ['index.js', 'cli.js', 'run_host.sh']; // cli.js 假设在 dist 根目录
+const filesToMakeExecutable = ['index.js', 'cli.js', 'browser-cli.js', 'run_host.sh']; // cli.js 假设在 dist 根目录
 
 filesToMakeExecutable.forEach((file) => {
   const filePath = path.join(distDir, file); // filePath 现在是目标路径

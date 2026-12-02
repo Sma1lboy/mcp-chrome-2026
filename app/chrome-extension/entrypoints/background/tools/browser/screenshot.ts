@@ -291,12 +291,14 @@ class ScreenshotTool extends BaseBrowserToolExecutor {
         // Include base64 data in response (without prefix)
         const base64Data = compressed.dataUrl.replace(/^data:image\/[^;]+;base64,/, '');
         results.base64 = base64Data;
+        // Image content, not base64 in text: only an image item is shown to the model.
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify({ base64Data, mimeType: compressed.mimeType }),
+              text: JSON.stringify({ success: true, tabId: tab.id, url: tab.url }),
             },
+            { type: 'image', data: base64Data, mimeType: compressed.mimeType },
           ],
           isError: false,
         };
