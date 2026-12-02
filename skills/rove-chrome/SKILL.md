@@ -28,14 +28,25 @@ Options go before the tool name: `--workspace <name>` (tab group; or `MCP_WORKSP
 1. `rove-chrome --workspace <you> navigate url=http://localhost:8918`. It opens a background
    tab in your own tab group and prints JSON with its `tabId`.
 2. Pass that `tabId` to every following call. Without it the call goes to your
-   workspace's most recent tab, or else the tab the user is looking at.
+   workspace's most recent tab; with none yet it fails rather than touch the tab the
+   user is looking at. Work in a user's tab only when they hand you its `tabId`.
    - `rove-chrome read_page tabId=N` / `get_page_text tabId=N`
    - `rove-chrome javascript tabId=N code='return document.title'`
    - `rove-chrome screenshot tabId=N fullPage=false`: prints JSON with `fullPath`, the
      PNG on this machine (in Downloads). From a remote session, read that file back
      with Bash.
    - `click_element`, `fill_or_select`, `keyboard`, `wait`: see `rove-chrome help <tool>`.
-3. When you are done: `rove-chrome --workspace <you> workspace action=cleanup` closes your group.
+3. Several known steps: one `batch` call instead of one call each (and instead of
+   `step`). Steps without `tabId` follow the previous step's tab; it stops at the first
+   failure.
+   ```bash
+   rove-chrome --workspace <you> batch - <<'EOF'
+   {"steps":[{"tool":"navigate","args":{"url":"http://localhost:8918"}},
+             {"tool":"click_element","args":{"selector":"button.new"}},
+             {"tool":"screenshot","args":{"fullPage":false}}]}
+   EOF
+   ```
+4. When you are done: `rove-chrome --workspace <you> workspace action=cleanup` closes your group.
 
 Use the same `--workspace` name for the whole task. Otherwise your tabs share the
 default `cli` group with other agents.

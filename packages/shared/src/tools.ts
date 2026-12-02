@@ -38,6 +38,7 @@ export const TOOL_NAMES = {
     SECRET_SINK: 'chrome_secret_sink',
     READ_PAGE: 'chrome_read_page',
     STEP: 'chrome_step',
+    BATCH: 'chrome_batch',
     COMPUTER: 'chrome_computer',
     POST_TO_X: 'chrome_post_to_x',
     HANDLE_DIALOG: 'chrome_handle_dialog',
@@ -669,8 +670,39 @@ export const TOOL_SCHEMAS: Tool[] = [
     },
   },
   {
+    name: TOOL_NAMES.BROWSER.BATCH,
+    description:
+      '一次调用按顺序执行多个浏览器工具调用，落在同一个标签页上。已经知道步骤（打开、点击、填写、等待、截图……）时，' +
+      '优先用它，而不是 chrome_step 或每个动作调用一次。每步是 {tool, args}，"chrome_" 前缀可省。' +
+      '没带 tabId 的步骤沿用上一步的标签页，所以第一步 navigate 之后后面都落在那个页上。' +
+      '默认遇到第一个失败的步骤就停，continueOnError 为 true 时继续。按顺序返回每一步的结果，包括图片。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        steps: {
+          type: 'array',
+          minItems: 1,
+          items: {
+            type: 'object',
+            properties: {
+              tool: {
+                type: 'string',
+                description: '工具名，例如 "navigate" 或 "chrome_click_element"。',
+              },
+              args: { type: 'object', description: '该工具的参数。' },
+            },
+            required: ['tool'],
+          },
+        },
+        continueOnError: { type: 'boolean', description: '某步失败后继续执行（默认 false）。' },
+      },
+      required: ['steps'],
+    },
+  },
+  {
     name: TOOL_NAMES.BROWSER.STEP,
     description:
+      '已经知道要做哪几步时优先用 chrome_batch；只有需要模型替你挑元素时才用本工具。' +
       '用一句自然语言目标完成**一步**浏览器操作：读页 → 决定做什么、对哪个元素做 → 校验决策仍然成立 → 执行。' +
       '适合高频的表单填写、导航、筛选；低频、需要你自己判断的操作继续用 chrome_read_page + chrome_click_element。' +
       '每次调用只做一步，多步请带上 history 反复调用。' +

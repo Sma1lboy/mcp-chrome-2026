@@ -38,6 +38,7 @@ const TOOL_NAMES = {
     SECRET_SINK: 'chrome_secret_sink',
     READ_PAGE: 'chrome_read_page',
     STEP: 'chrome_step',
+    BATCH: 'chrome_batch',
     COMPUTER: 'chrome_computer',
     POST_TO_X: 'chrome_post_to_x',
     HANDLE_DIALOG: 'chrome_handle_dialog',
@@ -678,8 +679,43 @@ export const TOOL_SCHEMAS_EN: Tool[] = [
     },
   },
   {
+    name: TOOL_NAMES.BROWSER.BATCH,
+    description:
+      'Run several browser tool calls in one call, in order, on one tab. Prefer this over chrome_step and ' +
+      'over one call per action whenever you already know the steps (navigate, click, fill, wait, screenshot...). ' +
+      'Each step is {tool, args}; the "chrome_" prefix is optional. Steps without tabId go to the tab the ' +
+      'previous step used, so a first navigate carries the rest. Stops at the first failed step unless ' +
+      "continueOnError is true. Returns each step's result in order, images included.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        steps: {
+          type: 'array',
+          minItems: 1,
+          items: {
+            type: 'object',
+            properties: {
+              tool: {
+                type: 'string',
+                description: 'Tool name, e.g. "navigate" or "chrome_click_element".',
+              },
+              args: { type: 'object', description: "That tool's arguments." },
+            },
+            required: ['tool'],
+          },
+        },
+        continueOnError: {
+          type: 'boolean',
+          description: 'Keep going after a failed step (default false).',
+        },
+      },
+      required: ['steps'],
+    },
+  },
+  {
     name: TOOL_NAMES.BROWSER.STEP,
     description:
+      'Prefer chrome_batch when you already know the steps; use this only when you want a model to pick the element. ' +
       'Complete ONE browser step from a natural-language goal: read the page, decide what to do and ' +
       'which element to do it to, verify the decision still applies, execute it. Use it for the ' +
       'high-frequency work — form filling, navigation, filtering. Keep using chrome_read_page plus ' +
