@@ -67,6 +67,17 @@ Navigate to a URL with optional viewport control.
 }
 ```
 
+### `chrome_batch`
+
+Run several tool calls in one call, in order, on one tab. Prefer it over `chrome_step` and over one call per action when you already know the steps.
+
+**Parameters**:
+
+- `steps` (array, required): `[{ "tool": "navigate", "args": {...} }, ...]`; the `chrome_` prefix is optional. A step without `tabId` goes to the tab the previous step used.
+- `continueOnError` (boolean, optional): keep going after a failed step (default: stop at the first failure).
+
+**Response**: per step, a `[i/n] tool: ok|error` line followed by that tool's own content (images included).
+
 ### `chrome_close_tabs` (Launched: 2025-06-09)
 
 Close specific tabs or windows.
@@ -131,7 +142,7 @@ Take advanced screenshots with various options.
 
 - `name` (string, optional): Screenshot filename
 - `selector` (string, optional): CSS selector for element screenshot
-- `tabId` (number, optional): Target tab to capture (default: active tab)
+- `tabId` (number, optional): Target tab to capture (default: the last tab this session used; errors if it has none — never the user's active tab)
 - `background` (boolean, optional): Attempt capture without bringing tab/window to foreground (viewport-only uses CDP)
 - `width` (number, optional): Width in pixels (default: 800)
 - `height` (number, optional): Height in pixels (default: 600)
@@ -312,7 +323,7 @@ Build an accessibility-like tree of the current page (visible viewport by defaul
 Parameters:
 
 - `filter` (string, optional): `interactive` to only include interactive elements; default includes structural and labeled nodes.
-- `tabId` (number, optional): Target an existing tab by ID (default: active tab).
+- `tabId` (number, optional): Target an existing tab by ID (default: the last tab this session used; errors if it has none — never the user's active tab).
 
 Example:
 
@@ -374,7 +385,7 @@ Extract HTML or text content from web pages.
 
 - `format` (string, optional): "html" or "text" (default: "text")
 - `selector` (string, optional): CSS selector for specific elements
-- `tabId` (number, optional): Specific tab ID (default: active tab)
+- `tabId` (number, optional): Specific tab ID (default: the last tab this session used; errors if it has none — never the user's active tab)
 - `background` (boolean, optional): Do not activate tab/focus window while fetching (default: true)
 
 **Example**:
@@ -399,7 +410,7 @@ Unified advanced interaction tool that prioritizes high-level DOM actions with C
 Parameters:
 
 - `action` (string, required): `left_click` | `right_click` | `double_click` | `triple_click` | `left_click_drag` | `scroll` | `type` | `key` | `fill` | `hover` | `wait` | `screenshot`
-- `tabId` (number, optional): Target an existing tab by ID (default: active tab)
+- `tabId` (number, optional): Target an existing tab by ID (default: the last tab this session used; errors if it has none — never the user's active tab)
 - `background` (boolean, optional): Avoid focusing/activating tab/window for certain operations (best-effort)
 - `ref` (string, optional): element ref from `chrome_read_page` (preferred). Used for click/scroll/type/key and as drag end when provided
 - `coordinates` (object, optional): `{ "x": 100, "y": 200 }` for click/scroll or drag end

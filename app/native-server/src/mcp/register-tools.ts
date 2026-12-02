@@ -177,20 +177,6 @@ function serialByTab<T>(
   return result;
 }
 
-async function resolveWriteTab(args: any, signal?: AbortSignal): Promise<any> {
-  if (typeof args.tabId === 'number' || args.newWindow) return args;
-  const response = await nativeMessagingHostInstance.sendRequestToExtensionAndWait(
-    { name: 'chrome_get_tab_url', args: { windowId: args.windowId } },
-    NativeMessageType.CALL_TOOL,
-    5_000,
-    signal,
-  );
-  const text = response?.data?.content?.[0]?.text;
-  const tabId = typeof text === 'string' ? JSON.parse(text).tabId : undefined;
-  if (typeof tabId !== 'number') throw new Error('Could not resolve the active tab before write');
-  return { ...args, tabId };
-}
-
 // Only this session's own calls count: the server is shared by every agent on
 // the machine, so an unscoped search would hand agent B the tab agent A just
 // touched — usually the tab that agent is mid-task on.
@@ -216,27 +202,53 @@ export function tabIdFromResult(data: any): number | undefined {
   }
 }
 
-async function resolveRecentOrActiveTab(
-  args: any,
-  signal: AbortSignal | undefined,
-  excludeRequestId: string,
-  workspace: string | undefined,
-): Promise<any> {
+// Never falls back to the tab the user is looking at: an agent works in tabs it
+// opened (its tab group) or in one it was handed by an explicit tabId.
+function resolveOwnTab(args: any, excludeRequestId: string, workspace: string | undefined): any {
   if (typeof args.tabId === 'number' || args.newWindow || Array.isArray(args.tabIds)) return args;
-
   const recentTabId = getRecentTargetTabId(excludeRequestId, workspace);
   if (typeof recentTabId === 'number') return { ...args, tabId: recentTabId };
-
-  const response = await nativeMessagingHostInstance.sendRequestToExtensionAndWait(
-    { name: 'chrome_get_tab_url', args: { windowId: args.windowId } },
-    NativeMessageType.CALL_TOOL,
-    5_000,
-    signal,
+  throw new Error(
+    'No tab of yours yet: open one with chrome_navigate first, or pass tabId to work in an existing tab',
   );
-  const text = response?.data?.content?.[0]?.text;
-  const tabId = typeof text === 'string' ? JSON.parse(text).tabId : undefined;
-  if (typeof tabId !== 'number') throw new Error('Could not resolve the target tab');
-  return { ...args, tabId };
+}
+
+export function batchToolName(tool: unknown): string | undefined {
+  if (typeof tool !== 'string') return undefined;
+  const name = tool.startsWith('chrome_') ? tool : `chrome_${tool}`;
+  if (name === TOOL_NAMES.BROWSER.BATCH) return undefined;
+  return TOOL_SCHEMAS_EN.some((t) => t.name === name) ? name : undefined;
+}
+
+async function runBatch(
+  args: any,
+  signal: AbortSignal | undefined,
+  sessionWorkspace: string | undefined,
+): Promise<CallToolResult> {
+  const steps = Array.isArray(args.steps) ? args.steps : [];
+  if (steps.length === 0) throw new Error('steps must be a non-empty array');
+  const content: CallToolResult['content'] = [];
+  let failed = false;
+  for (const [i, step] of steps.entries()) {
+    const name = batchToolName(step?.tool);
+    const result: CallToolResult = name
+      ? await handleToolCall(name, { ...(step.args ?? {}) }, signal, undefined, sessionWorkspace)
+      : { content: [{ type: 'text', text: `Unknown tool: ${step?.tool}` }], isError: true };
+    content.push({
+      type: 'text',
+      text: `[${i + 1}/${steps.length}] ${name ?? step?.tool}: ${result.isError ? 'error' : 'ok'}`,
+    });
+    content.push(...result.content);
+    if (result.isError) {
+      failed = true;
+      if (!args.continueOnError) {
+        if (i + 1 < steps.length)
+          content.push({ type: 'text', text: `Stopped; ${steps.length - i - 1} step(s) not run` });
+        break;
+      }
+    }
+  }
+  return { content, isError: failed };
 }
 
 /**
@@ -345,10 +357,16 @@ const handleToolCall = async (
         ...(model ? { _typesafeModel: model } : {}),
       };
     }
-    if (RECENT_TAB_DEFAULT_TOOLS.has(name))
-      args = await resolveRecentOrActiveTab(args, signal, activity.requestId, activity.workspace);
-    if (WRITE_TOOL.test(name) && !SELF_RESOLVING_WRITE_TOOLS.has(name))
-      args = await resolveWriteTab(args, signal);
+    if (name === TOOL_NAMES.BROWSER.BATCH) {
+      const result = await runBatch(args, signal, sessionWorkspace);
+      activity.outcome = result.isError ? 'error' : 'success';
+      return result;
+    }
+    if (
+      RECENT_TAB_DEFAULT_TOOLS.has(name) ||
+      (WRITE_TOOL.test(name) && !SELF_RESOLVING_WRITE_TOOLS.has(name))
+    )
+      args = resolveOwnTab(args, activity.requestId, activity.workspace);
     activity.tabId = args.tabId;
     if (name === TOOL_NAMES.BROWSER.SECRET_SINK) {
       const argsError = secretSinkArgsError(args);
